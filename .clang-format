@@ -1,0 +1,15 @@
+# Approximate the existing GAV style; older files vary in spacing and wrapping.
+BasedOnStyle: LLVM
+IndentWidth: 2
+ContinuationIndentWidth: 2
+UseTab: Never
+BreakBeforeBraces: Attach
+AccessModifierOffset: -2
+NamespaceIndentation: None
+PointerAlignment: Right
+DerivePointerAlignment: false
+ColumnLimit: 100
+SortIncludes: Never
+AllowShortFunctionsOnASingleLine: Inline
+AllowShortIfStatementsOnASingleLine: Never
+AllowShortLoopsOnASingleLine: false

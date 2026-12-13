@@ -34,7 +34,7 @@ public:
     label = std::string("Big Background: ") + (configuration.bgBig?"Yes":"No");
   }
 
-  int execute(std::stack<Menu *> &s) {
+  int execute(std::stack<Menu *> &) {
     const char * currThemeName;
     
     configuration.bgBig = !configuration.bgBig;

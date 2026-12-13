@@ -25,7 +25,7 @@
 
 #include <stdlib.h>
 #include <SDL.h>
-#include <SDL_image.h>
+#include "ImageLoader.h"
 #include <math.h>
 //#include <SDL_rotozoom.h>
 #include "ResizeSurface.h"

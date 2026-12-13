@@ -21,40 +21,38 @@
 */
 
 #include <SDL.h>
-#include "StatePlaying.h"
-#include "Automa.h"
-#include "AutomaMainLoop.h"
+#include <string>
 #ifndef NONET
 #include "NetServer.h"
 #endif
-#include "StateWithInput.h"
+#include "StatePlaying.h"
+#include "AutomaMainLoop.h"
+#include "ControlsArray.h"
+#include "OriginalPresentation.h"
+#include "OriginalSound.h"
 
-using namespace std;
-
-
-int StatePlaying::setupConnection(InputState *is) {
 #ifndef NONET
+int StatePlaying::setupConnection(InputState *is) {
   std::string clinumb = "";
   int nclients = 0;
-  signed char ch;
+  SDL_Keycode ch;
   
-  //nets = new NetServer();
   /* first, delete the screen... */
   SDL_Rect r;
   r.x = r.y = 0;
   r.h = background->height();
   r.w = background->width();
-  //SDL_BlitSurface(background, &r, screen, &r);
   background->blit(0, screen, &r);
-  SDL_Flip(screen);
+  presentScreen();
   /* now, ask for the port to listen on */
   char msg[100];
-  string ports = "";
+  std::string ports = "";
   int port;
   sprintf(msg, "What port to listen on? [%d]", SERVER_PORT);
   cga->printRow(screen, 0, msg);
-  SDL_Flip(screen);
+  presentScreen();
   while ( (ch = getKeyPressed(is)) != SDLK_RETURN ) {
+    if (ch == SDLK_ESCAPE) return -1;
     if ( ch == SDLK_BACKSPACE ) {
       ports = deleteOneChar(ports); // should be backspace...
       cga->printRow(screen, 1, "                 ", background);
@@ -65,15 +63,16 @@ int StatePlaying::setupConnection(InputState *is) {
       ports = ports + w;
     }
     cga->printRow(screen, 1, ports.c_str(), background);
-    SDL_Flip(screen);
+    presentScreen();
   }
   port = atoi(ports.c_str());
   if ( !port )
     port = SERVER_PORT;
 
   cga->printRow(screen, 2, "How many clients to wait? [1]");
-  SDL_Flip(screen);
+  presentScreen();
   while ( (ch = getKeyPressed(is)) != SDLK_RETURN ) {
+    if (ch == SDLK_ESCAPE) return -1;
     if ( ch == SDLK_BACKSPACE ) {
       clinumb = deleteOneChar(clinumb); // should be backspace...
       cga->printRow(screen, 3, "                 ", background);
@@ -84,177 +83,163 @@ int StatePlaying::setupConnection(InputState *is) {
       clinumb = clinumb + w;
     }
     cga->printRow(screen, 3, clinumb.c_str(), background);
-    SDL_Flip(screen);
+    presentScreen();
   }
   nclients = atoi(clinumb.c_str());
   if ( !nclients )
     nclients = 1;
   
-  nets->StartServer(port);
+  int available = 0;
+  for (int i = 0; i < configuration.left_nplayers; ++i)
+    available += configuration.left_players[i] == PLAYER_COMPUTER;
+  for (int i = 0; i < configuration.right_nplayers; ++i)
+    available += configuration.right_players[i] == PLAYER_COMPUTER;
+  if (nclients < 1 || nclients > available || port < 1 || port > 65535 ||
+      nets->StartServer(port) < 0) {
+    cga->printRow(screen, 4, "Cannot host with those settings", background);
+    presentScreen();
+    SDL_Delay(1000);
+    return -1;
+  }
   cga->printRow(screen, 4, "Server OK. Waiting for clients...",
 		background);
 
-  SDL_Flip(screen);  
+  presentScreen();
   int remaining = nclients;
   do {
     remaining = nets->WaitClients(is, remaining);
     char msg[100];
     sprintf(msg, "  %d connection(s) to go  ", remaining);
     cga->printRow(screen, 5, msg, background);
-    SDL_Flip(screen);  
+    presentScreen();
   } while ( remaining > 0 );
   return remaining;
-#else //!NONET
-  return 0;
-#endif
 }
+
+#endif
 
 // executes one step of the game's main loop
 // Returns NO_TRANSITION if the game continues, the next state otherwise
 int StatePlaying::execute(InputState *is, unsigned int ticks,
 			  unsigned int prevTicks, int firstTime)
 {
-  if ( firstTime ) {
+  if (firstTime) {
 #ifndef NONET
-    if ( nets ) {
-      if (setupConnection(is) < 0) {
-	delete(nets);
-	nets = NULL;
-	return(STATE_MENU);
-      }
+    remoteInputs = original::Inputs();
+    if (nets && setupConnection(is) < 0) {
+      delete nets;
+      nets = NULL;
+      return STATE_MENU;
     }
 #endif
-
-#ifdef AUDIO
-    soundMgr->stopSound(SND_BACKGROUND_MENU);
-    soundMgr->playSound(SND_BACKGROUND_PLAYING, true);
-#endif
-
-    /* 
-       First time we change to execute state: we should
-       probably create players here instead of in the constructor,
-       and think of a clever way to destroy them once we're done.
-    */
-
     prevDrawn = ticks;
+    originalClock = 0;
+#ifdef AUDIO
+    clearOriginalAudio();
+#endif
+    originalMatch.reset(0, configuration.left_nplayers, configuration.right_nplayers,
+                        configuration.winning_score,
+                        100 * configuration.ballAmplify / DEFAULT_BALL_AMPLIFY);
     tl = new Team(-1);
     tr = new Team(1);
     b = new Ball(BALL_ORIG);
 
-    for ( int i = 0, j = 0; i < configuration.left_nplayers; j++ ) {
-      if ( configuration.left_players[j] == PLAYER_NONE ) {
-	continue;
-      }
-
-      string name = "Pippo-" + j;
-      if ( configuration.left_players[j] == PLAYER_HUMAN ) {
-	tl->addPlayerHuman(name.c_str(), PL_TYPE_MALE_LEFT);
-      } else {
+    for (int slot = 0; slot < original::MaxPlayers; ++slot) {
+      if (!originalMatch.state.active[slot]) continue;
+      const int side = slot % 2;
+      const int *players = side ? configuration.right_players : configuration.left_players;
+      Team *team = side ? tr : tl;
+      team->addPlayerHuman("", side ? PL_TYPE_MALE_RIGHT : PL_TYPE_MALE_LEFT);
+      bool computer = players[slot / 2] == PLAYER_COMPUTER;
 #ifndef NONET
-	if (!nets || !(nets->isRemote(j*2)))
+      computer = computer && !(nets && nets->isRemote(slot));
 #endif
-	  tl->addPlayerAI(name.c_str(), PL_TYPE_MALE_LEFT, b);
-#ifndef NONET
-	else
-	  tl->addPlayerRemote(name.c_str(), PL_TYPE_MALE_LEFT);
-#endif
-      }
-
-      i++;
+      originalMatch.state.computer[slot] = computer;
     }
-
-    for ( int i = 0, j = 0; i < configuration.right_nplayers; j++ ) {
-      if ( configuration.right_players[j] == PLAYER_NONE ) {
-	continue;
-      }
-      string name = "Pluto-" + j;
-      if ( configuration.right_players[j] == PLAYER_HUMAN ) {
-	tr->addPlayerHuman(name.c_str(), PL_TYPE_MALE_RIGHT);
-      } else {
-#ifndef NONET
-	if (!nets || !(nets->isRemote(j*2+1)))
-#endif
-	  tr->addPlayerAI(name.c_str(), PL_TYPE_MALE_RIGHT, b);
-#ifndef NONET
-	else
-	  tr->addPlayerRemote(name.c_str(), PL_TYPE_MALE_RIGHT);
-#endif
-      }
-
-      i++;
-    }
-
-    tl->setScore(0);
-    tr->setScore(0);
-    b->resetPos((int) (configuration.SCREEN_WIDTH * 0.25),
-		(int) (configuration.SCREEN_HEIGHT * 0.66));
   }
-  
-  controlsArray->setControlsState(is, tl, tr);
-  
-  if ( is->getKeyState()[SDLK_ESCAPE] ) {
-    delete(tl);
-    delete(tr);
-    delete(b);
-#ifndef NONET
-    if ( nets ) {
-      delete(nets);
-      nets = NULL;
-    } 
-#endif
-#ifdef AUDIO
-    soundMgr->stopSound(SND_BACKGROUND_PLAYING);
-#endif
-    return(STATE_MENU);
-  }  
 
-  tl->update(ticks - prevTicks, controlsArray);
-  tr->update(ticks - prevTicks, controlsArray);
-  
-  b->update(ticks - prevTicks, tl, tr);
-  
-  if ( (ticks - prevDrawn) >
+  if (is->getKeyState()[SDL_SCANCODE_ESCAPE]) {
+#ifdef AUDIO
+    clearOriginalAudio();
+#endif
+    return finishMatch();
+  }
+
+  updateOriginal(is, firstTime ? 0 : ticks - prevTicks);
+
+  if ( originalMatch.state.finished || (ticks - prevDrawn) >
        (unsigned int) (FPS - (FPS / (configuration.frame_skip + 1)) ) ) {
     SDL_Rect r;
     r.x = r.y = 0;
     r.h = background->height();
     r.w = background->width();
-    //SDL_BlitSurface(background, &r, screen, &r);
     background->blit(0, screen, &r);
-
-    tl->draw();
-    tr->draw();
+    tl->draw(screen, originalMatch.state.serving == 0);
+    tr->draw(screen, originalMatch.state.serving == 1);
     b->draw();
 #ifndef NONET
-    if (nets)
-      nets->SendSnapshot(tl, tr, b);
+    if (nets) nets->SendSnapshot(originalMatch.state);
 #endif
-    SDL_Flip(screen);
+    presentScreen();
     prevDrawn = ticks;
   }
   
-  if ( ((tl->getScore() >= configuration.winning_score) &&
-	(tl->getScore() > (tr->getScore()+1))) ||
-       ((tr->getScore() >= configuration.winning_score) &&
-	(tr->getScore() > (tl->getScore()+1))) ) {
-#ifdef AUDIO
-    soundMgr->playSound(SND_VICTORY);
-#endif // AUDIO
-    /* Deallocate teams, ball and players */
-    delete(tl);
-    delete(tr);
-    delete(b);
-#ifndef NONET
-    if ( nets ) {
-      delete(nets);
-      nets = NULL;
-    }
-#endif
-#ifdef AUDIO
-    soundMgr->stopSound(SND_BACKGROUND_PLAYING);
-#endif
-    return(STATE_MENU); // end of game
-  }
+  return originalMatch.state.finished ? finishMatch() : NO_TRANSITION;
+}
 
-  return(NO_TRANSITION);
+int StatePlaying::finishMatch() {
+  delete tl;
+  delete tr;
+  delete b;
+#ifndef NONET
+  delete nets;
+  nets = NULL;
+#endif
+  return STATE_MENU;
+}
+
+void StatePlaying::updateOriginal(InputState *is, unsigned int elapsed) {
+  // Milliseconds * Hz retains the fractional tick instead of rounding 1000/Hz.
+  // A long suspension is treated as a pause; ordinary late frames catch up fully.
+  if (elapsed > 250) {
+    elapsed = 0;
+#ifdef AUDIO
+    clearOriginalAudio();
+#endif
+  }
+  originalClock += static_cast<unsigned long long>(elapsed) * configuration.originalHz;
+  original::Inputs input;
+#ifndef NONET
+  if (nets) {
+    int player;
+    char command;
+    while (nets->ReceiveCommand(&player, &command) == 0) {
+      remoteInputs.left[player] = command & CNTRL_LEFT;
+      remoteInputs.right[player] = command & CNTRL_RIGHT;
+      remoteInputs.jump[player] = command & CNTRL_JUMP;
+    }
+    input = remoteInputs;
+  }
+#endif
+  SDL_JoystickUpdate();
+  for (int slot = 0; slot < original::MaxPlayers; ++slot) {
+    if (!originalMatch.state.active[slot] || originalMatch.state.computer[slot]) continue;
+#ifndef NONET
+    if (nets && nets->isRemote(slot)) continue;
+#endif
+    const triple_t commands = controlsArray->getLocalCommands(is, slot);
+    input.left[slot] = commands.left;
+    input.right[slot] = commands.right;
+    input.jump[slot] = commands.jump;
+  }
+  while (originalClock >= 1000) {
+    originalClock -= 1000;
+#ifdef AUDIO
+    const auto &state = originalMatch.state;
+    if (state.rallyTicks && !state.finished)
+      playOriginalRallyTick(state.winner == state.serving, configuration.originalHz);
+#endif
+    originalMatch.step(input);
+  }
+  original::presentMatch(originalMatch.state, *tl, *tr, *b);
 }

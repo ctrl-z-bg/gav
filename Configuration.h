@@ -30,7 +30,7 @@
 #define __CONFIGURATION_H__
 
 #define MAX_PLAYERS (4)
-#define DEFAULT_FPS (50)
+#define DEFAULT_FPS (60)
 #define DEFAULT_WINNING_SCORE (15)
 
 #define DEFAULT_BALL_AMPLIFY 5
@@ -130,6 +130,8 @@ public:
 
   /* To add: something meaningful to record the controls... */
 
+  std::string configPath; // Optional explicit config path for portable runs.
+  unsigned int originalHz; // Provisional until DOS cadence capture is available.
   bool sound;
   int winning_score;
 
@@ -145,6 +147,7 @@ public:
   Configuration() : left_nplayers(1), right_nplayers(1),
 		    sound(DEFAULT_SOUND),
 		    winning_score(DEFAULT_WINNING_SCORE) {
+    originalHz = 60;
     monitor_type = MONITOR_NORMAL;
     frame_skip = DEFAULT_FRAME_SKIP;
     fps = DEFAULT_FPS;

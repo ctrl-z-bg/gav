@@ -26,7 +26,7 @@
 #ifdef AUDIO
 
 /* this should be synchronized with enum SND_* in global.h */
-char *sound_fnames[] = { 
+const char *sound_fnames[] = {
   "bounce.wav",
   "select.wav",
   "activate.wav",
@@ -44,6 +44,9 @@ char *sound_fnames[] = {
 SoundMgr::SoundMgr(const char *dir, const char *defdir)
 {
   memset(sounds, 0, sizeof(Sound *) * MAX_SOUNDS);
+  nsounds = 0;
+  if (!obtained.freq)
+    return;
 
   const char *actualdir = dir?dir:defdir;
   struct stat sbuf;
@@ -71,12 +74,13 @@ SoundMgr::SoundMgr(const char *dir, const char *defdir)
 
 }
 
-SoundMgr::~SoundMgr()
-{
-  int sndidx = 0;
-  for ( sndidx = SND_BOUNCE; (sndidx <= SND_PLAYERHIT);	sndidx++ )
-    if ( sounds[sndidx] )
-      delete(sounds[sndidx]);
+SoundMgr::~SoundMgr() {
+  for (int sndidx = SND_BOUNCE; sndidx < nsounds; ++sndidx) {
+    if (sounds[sndidx]) {
+      sounds[sndidx]->stopSound();
+      delete sounds[sndidx];
+    }
+  }
 }
 
 int SoundMgr::playSound(int which, bool loop) {
@@ -87,7 +91,7 @@ int SoundMgr::playSound(int which, bool loop) {
 }
 
 void SoundMgr::stopSound(int which) {
-  if ( sounds[which] && configuration.sound )
+  if (sounds[which])
     sounds[which]->stopSound();
 }
 

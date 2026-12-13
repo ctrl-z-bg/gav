@@ -34,7 +34,10 @@ public:
   MenuRoot() {}
   inline void add(Menu * m) {menus.push(m);}
   int execute(InputState *is) {
-    return (menus.top())->execute(is, menus);
+    int result = (menus.top())->execute(is, menus);
+    // Discard navigation/activation presses before entering another prompt.
+    is->clearKeyPresses();
+    return result;
   }
 };
 

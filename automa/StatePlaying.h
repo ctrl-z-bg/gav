@@ -27,22 +27,34 @@
 #include "InputState.h"
 #include "Team.h"
 #include "Ball.h"
+#include "OriginalMatch.h"
+#ifndef NONET
 #include "StateWithInput.h"
+#endif
 
-class StatePlaying : public State, public StateWithInput {
+class StatePlaying : public State
+#ifndef NONET
+  , private StateWithInput
+#endif
+{
 private:
   Team *tl, *tr; // team left and team right
   Ball *b;
   unsigned int prevDrawn;
+  original::Match originalMatch;
+  unsigned long long originalClock;
+  int finishMatch();
+#ifndef NONET
+  int setupConnection(InputState *is);
+  original::Inputs remoteInputs;
+#endif
+  void updateOriginal(InputState *, unsigned int elapsed);
 
 public:
-  StatePlaying() : prevDrawn(0) {}
+  StatePlaying() : prevDrawn(0), originalClock(0) {}
 
   virtual int execute(InputState *is, unsigned int ticks,
 		      unsigned int prevTicks, int firstTime);
-
-private:
-  int setupConnection(InputState *is);
 };
 
 #endif // _STATEPLAYING_H_

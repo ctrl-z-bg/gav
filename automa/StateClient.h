@@ -28,6 +28,7 @@
 #include "InputState.h"
 #include "Team.h"
 #include "Ball.h"
+#include "OriginalMatch.h"
 
 class StateClient : public State, public StateWithInput {
 private:
@@ -35,6 +36,8 @@ private:
   Ball *b;
   unsigned int prevDrawn;
   int _lp, _rp;
+  original::State snapshot;
+  bool haveSnapshot;
 
 public:
   StateClient() : prevDrawn(0) {}

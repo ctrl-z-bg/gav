@@ -23,106 +23,75 @@
 #ifndef NONET
 
 #include "NetClient.h"
-#include "MenuItemBigBackground.h"
+#include <cstring>
 
-using namespace std;
-
-int NetClient::ConnectToServer(InputState * is, int * pl, int * pr, char team, 
-			       const char * hostname, int port) {
-  /* open the socket */
+int NetClient::ConnectToServer(InputState *is, int *pl, int *pr, char team,
+                               const char *hostname, int port) {
+  if (port < 1 || port > 65535 ||
+      SDLNet_ResolveHost(&ipaddress, hostname, port) == -1) return -1;
   mySock = SDLNet_UDP_Open(0);
-  /* resolve the server name */
-  if (SDLNet_ResolveHost(&ipaddress, (char*) hostname, port) == -1) {
-    fprintf(stderr, "SDLNet_ResolveHost: %s\n", SDLNet_GetError());
-    return -1;
-  }
-  /* bind */
-  channel=SDLNet_UDP_Bind(mySock, -1, &ipaddress);
-  if(channel==-1) {
-    fprintf(stderr, "SDLNet_UDP_Bind: %s\n", SDLNet_GetError());
-    return -1;
-  }
+  if (!mySock) return -1;
 
-  packetRegister->address = packetSnap->address = 
-    packetCmd->address = ipaddress;
+  const Uint8 side = static_cast<Uint8>(team);
+  const net_register_t request = {side, 0, 0, NetworkVersion};
+  for (Uint32 start = SDL_GetTicks(); SDL_GetTicks() - start < 10000;) {
+    memcpy(packetRegister->data, &request, sizeof request);
+    packetRegister->len = sizeof request;
+    packetRegister->address = ipaddress;
+    SDLNet_UDP_Send(mySock, -1, packetRegister);
 
-  ((net_register_t*)(packetRegister->data))->id = team;
-
-  SDLNet_UDP_Send(mySock, -1, packetRegister);
-  while (!SDLNet_UDP_Recv(mySock, packetRegister)) {
-    if (getKeyPressed(is, false) == SDLK_ESCAPE) {
-      return -1;
+    for (Uint32 sent = SDL_GetTicks(); SDL_GetTicks() - sent < 250;) {
+      if (getKeyPressed(is, false) == SDLK_ESCAPE) return -1;
+      if (!SDLNet_UDP_Recv(mySock, packetRegister)) {
+        SDL_Delay(10);
+        continue;
+      }
+      if (packetRegister->len != sizeof(net_register_t) ||
+          !sameAddress(packetRegister->address, ipaddress)) continue;
+      const auto &reply = *reinterpret_cast<const net_register_t *>(packetRegister->data);
+      if (reply.version != NetworkVersion || (reply.id & 0xc0) != side ||
+          reply.nplayers_l < 1 || reply.nplayers_l > MAX_PLAYERS / 2 ||
+          reply.nplayers_r < 1 || reply.nplayers_r > MAX_PLAYERS / 2 ||
+          (reply.id & 0x3f) >= (side == NET_TEAM_LEFT ? reply.nplayers_l : reply.nplayers_r))
+        continue;
+      _id = reply.id;
+      *pl = reply.nplayers_l;
+      *pr = reply.nplayers_r;
+      return 0;
     }
   }
-  _id = ((net_register_t*)(packetRegister->data))->id;
-  _nplayers_l = ((net_register_t*)(packetRegister->data))->nplayers_l;
-  _nplayers_r = ((net_register_t*)(packetRegister->data))->nplayers_r;
-  if (((net_register_t*)(packetRegister->data))->bgBig !=
-      configuration.bgBig) {
-    MenuItemBigBackground menuBG;
-    std::stack<Menu *> st;
-    menuBG.execute(st);
-  }
-  configuration.winning_score =
-    ((net_register_t*)(packetRegister->data))->winning_score;
-
-  *pl = (int)_nplayers_l;
-  *pr = (int)_nplayers_r;
-
-  return 0;
+  return -1;
 }
 
-int NetClient::WaitGameStart() {
-  while (SDLNet_UDP_Recv(mySock, packetSnap) == 0) SDL_Delay(500);
-  return 0;
-}
-
-inline int NetClient::receiveData(Uint16 *data) {
-  int v = (int)SDLNet_Read16(data);
-  return v;
-}
-
-int NetClient::ReceiveSnapshot(Team *tleft, Team *tright, Ball * ball, 
-			       int passed) {
-  net_game_snapshot_t * snap;
-  std::vector<Player *> plv;
-  unsigned int i;
-
-  if (SDLNet_UDP_Recv(mySock, packetSnap) != 0) {
-    snap = (net_game_snapshot_t*)packetSnap->data;
-    /* fill the left team informations */
-    plv = tleft->players();
-    for (i = 0; i < plv.size(); i++) {
-      plv[i]->setX(receiveData(&(snap->teaml)[i].x));
-      plv[i]->setY(receiveData(&(snap->teaml)[i].y));
-      plv[i]->updateClient(passed, (pl_state_t)receiveData(&(snap->teaml)[i].frame));
+int NetClient::ReceiveSnapshot(original::State &state) {
+  while (SDLNet_UDP_Recv(mySock, packetSnap)) {
+    if (packetSnap->len != sizeof(net_game_snapshot_t) ||
+        !sameAddress(packetSnap->address, ipaddress)) continue;
+    const auto &snapshot = *reinterpret_cast<const net_game_snapshot_t *>(packetSnap->data);
+    for (int player = 0; player < original::MaxPlayers; ++player) {
+      const auto &source = snapshot.players[player];
+      state.player[player].x = SDLNet_Read16(&source.x);
+      state.player[player].y = SDLNet_Read16(&source.y);
+      state.player[player].animation = SDLNet_Read16(&source.frame) % 4;
     }
-    /* fill the right team informations */
-    plv = tright->players();
-    for (i = 0; i < plv.size(); i++) {
-      plv[i]->setX(receiveData(&(snap->teamr)[i].x));
-      plv[i]->setY(receiveData(&(snap->teamr)[i].y));
-      plv[i]->updateClient(passed, (pl_state_t)receiveData(&(snap->teamr)[i].frame));
-    }
-    /* fill the ball informations */
-    ball->setX(receiveData(&(snap->ball).x));
-    ball->setY(receiveData(&(snap->ball).y));
-    ball->updateFrame(passed);
-
-    /* fill the score information */
-    tleft->setScore(snap->scorel);
-    tright->setScore(snap->scorer);
-
+    state.ballX = SDLNet_Read16(&snapshot.ball.x);
+    state.ballY = SDLNet_Read16(&snapshot.ball.y);
+    state.ballFrame = SDLNet_Read16(&snapshot.ball.frame) % 4;
+    state.scores[0] = SDLNet_Read32(snapshot.scores[0]);
+    state.scores[1] = SDLNet_Read32(snapshot.scores[1]);
+    state.serving = snapshot.serving;
+    state.finished = snapshot.finished != 0;
     return 0;
   }
   return -1;
 }
 
 int NetClient::SendCommand(char cmd) {
-  net_command_t * command = (net_command_t *)(packetCmd->data);
-  command->id = _id;
-  command->command = cmd;
-  return SDLNet_UDP_Send(mySock, -1, packetCmd)?0:-1;
+  const net_command_t command = {_id, static_cast<Uint8>(cmd)};
+  memcpy(packetCmd->data, &command, sizeof command);
+  packetCmd->len = sizeof command;
+  packetCmd->address = ipaddress;
+  return SDLNet_UDP_Send(mySock, -1, packetCmd) ? 0 : -1;
 }
 
 #endif // NONET

@@ -30,7 +30,6 @@
 class MenuItemJoystick: public MenuItem {
   int _joyId;
   int _plId;
-  char nstr[10];
 
  public:
   MenuItemJoystick(int plId, int init) {
@@ -42,8 +41,7 @@ class MenuItemJoystick: public MenuItem {
   void setLabel() {
     label = "Player ";
 
-    sprintf(nstr, "%d", _plId/2 + 1);
-    label += std::string(nstr);
+    label += std::to_string(_plId/2 + 1);
     if ( _plId % 2 )
       label += " right: ";
     else
@@ -52,12 +50,11 @@ class MenuItemJoystick: public MenuItem {
     if ( _joyId == -1 )
       label += "Not Present";
     else {
-      sprintf(nstr, "%d", _joyId);
-      label += "Joystick " + std::string(nstr);
+      label += "Joystick " + std::to_string(_joyId);
     }
   }
 
-  int execute(std::stack<Menu *> &s) {
+  int execute(std::stack<Menu *> &) {
     _joyId = (_joyId+1+1)%(controlsArray->getNJoysticks()+1) - 1;
     controlsArray->assignJoystick(_plId, _joyId);
     setLabel();

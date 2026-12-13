@@ -1,0 +1,5 @@
+*.d
+*.o
+gav
+*.exe
+tests/__pycache__/

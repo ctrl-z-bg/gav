@@ -70,6 +70,8 @@ public:
     _keyMapping[plId] = ctrls;
   }
 
+  SDL_Joystick *getJoystick(int id) { return _joyMapping[id]; }
+
   int getNJoysticks() { return _nJoys; }
 
   void assignJoystick(int plId, int joyId) {
@@ -95,6 +97,7 @@ public:
     }
   }
   void initializeControls();
+  triple_t getLocalCommands(InputState *is, int player);
   void setControlsState(InputState *is, Team * tl, Team * tr);
   inline triple_t getCommands(int idx) { return _inputs[idx];}
 

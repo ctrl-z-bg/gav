@@ -28,11 +28,10 @@
 #include <SDL_net.h>
 #include <vector>
 #include "Configuration.h"
-#include "Ball.h"
-#include "Team.h"
+#include "OriginalMatch.h"
 #include "automa/StateWithInput.h"
 
-#define PLAYER_FOR_TEAM_IN_NET_GAME 2
+constexpr Uint8 NetworkVersion = 2;
 #define SERVER_PORT 7145
 
 /* The ID of a client is a char with the higher order 2 bits indicating
@@ -51,48 +50,49 @@ typedef struct {
 } net_object_snapshot_t;
 
 typedef struct {
-  //unsigned int timestamp;
-  net_object_snapshot_t teaml[PLAYER_FOR_TEAM_IN_NET_GAME];
-  net_object_snapshot_t teamr[PLAYER_FOR_TEAM_IN_NET_GAME];
+  net_object_snapshot_t players[original::MaxPlayers];
   net_object_snapshot_t ball;
-  unsigned char scorel;
-  unsigned char scorer;
+  Uint8 scores[2][4];
+  Uint8 serving;
+  Uint8 finished;
 } net_game_snapshot_t;
 
 typedef struct {
-  //unsigned int timestamp;
-  unsigned char id;       // the client ID
-  unsigned char command;
+  Uint8 id;
+  Uint8 command;
 } net_command_t;
 
 typedef struct {
-  unsigned char id;
-  unsigned char nplayers_l;
-  unsigned char nplayers_r;
-  unsigned char bgBig;    // 0 or 1
-  unsigned char winning_score;
+  Uint8 id;
+  Uint8 nplayers_l;
+  Uint8 nplayers_r;
+  Uint8 version;
 } net_register_t;
+
+inline bool sameAddress(const IPaddress &first, const IPaddress &second) {
+  return first.host == second.host && first.port == second.port;
+}
 
 class Net : public StateWithInput{
 protected:
-  UDPsocket mySock;
+  UDPsocket mySock = nullptr;
   UDPpacket * packetCmd;
   UDPpacket * packetSnap;
   UDPpacket * packetRegister;
 
 public:
   Net() {
-    packetSnap = SDLNet_AllocPacket(sizeof(net_game_snapshot_t));
-    packetSnap->len = packetSnap->maxlen;
-    packetCmd = SDLNet_AllocPacket(sizeof(net_command_t));
-    packetCmd->len = packetCmd->maxlen;
-    packetRegister = SDLNet_AllocPacket(sizeof(net_register_t));
-    packetRegister->len = packetRegister->maxlen;
+    packetSnap = SDLNet_AllocPacket(sizeof(net_game_snapshot_t) + 1);
+    packetSnap->len = sizeof(net_game_snapshot_t);
+    packetCmd = SDLNet_AllocPacket(sizeof(net_register_t) + 1);
+    packetRegister = SDLNet_AllocPacket(sizeof(net_register_t) + 1);
   }
 
   ~Net() {
     SDLNet_FreePacket(packetSnap);
     SDLNet_FreePacket(packetCmd);
+    SDLNet_FreePacket(packetRegister);
+    if (mySock) SDLNet_UDP_Close(mySock);
   }
 
 };

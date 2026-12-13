@@ -29,7 +29,7 @@
 class MenuItemClient: public MenuItem {
 public:
   MenuItemClient() {label = (std::string)"Start as client";}
-  int execute(std::stack<Menu *> &s) { return STATE_CLIENT; }
+  int execute(std::stack<Menu *> &) { return STATE_CLIENT; }
 };
 
 #endif

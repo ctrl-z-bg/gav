@@ -37,22 +37,16 @@ public:
   }
 
   void apply() {
-    if ( configuration.fullscreen )
-      screenFlags |= SDL_FULLSCREEN;
-    else
-      screenFlags = (screenFlags & ~SDL_FULLSCREEN);
+    screenFlags &= ~SDL_WINDOW_FULLSCREEN_DESKTOP;
+    if (configuration.fullscreen)
+      screenFlags |= SDL_WINDOW_FULLSCREEN_DESKTOP;
   }
 
-  int execute(std::stack<Menu *> &s) {
-    SDL_FreeSurface(screen);
+  int execute(std::stack<Menu *> &) {
     configuration.fullscreen = !configuration.fullscreen;
     apply();
-    screen = SDL_SetVideoMode(configuration.resolution.x,
-			      //	SCREEN_HEIGHT(), BPP, screenFlags);
-			      configuration.resolution.y,
-			      videoinfo->vfmt->BitsPerPixel, 
-			      screenFlags);
-    
+    updateVideoMode();
+
     return(0);
   }
 };

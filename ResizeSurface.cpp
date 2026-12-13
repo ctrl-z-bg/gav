@@ -47,7 +47,7 @@ static int zoomSurfaceRGBA (SDL_Surface * src, SDL_Surface * dst)
 		*sx_offset, *sy_offset,		//row/columnt increment tables
 		*csx_offset, *csy_offset,	//pointers to current row/columnt increment element
 		csx, csy,
-		sgap, dgap;
+		dgap;
 
 	tColorRGBA *sp, *csp, *dp;
 
@@ -91,7 +91,6 @@ static int zoomSurfaceRGBA (SDL_Surface * src, SDL_Surface * dst)
     // Pointer setup
     sp = csp = (tColorRGBA *) src->pixels;
     dp = (tColorRGBA *) dst->pixels;
-    sgap = src->pitch - src->w * 4;
     dgap = dst->pitch - dst->w * 4;
 
     // Switch between interpolating and non-interpolating code
@@ -136,7 +135,6 @@ static int zoomSurfaceRGBA (SDL_Surface * src, SDL_Surface * dst)
 SDL_Surface * resizeSurface (SDL_Surface * buf, int width, int height) {
   SDL_PixelFormat * format = buf->format;
   
-  int dst_w, dst_h;
   
   Uint32 Rmask,Gmask,Bmask,Amask;
   SDL_Surface * dest;
@@ -169,8 +167,6 @@ SDL_Surface * resizeSurface (SDL_Surface * buf, int width, int height) {
   } else
     tmp = buf;
   
-  dst_w = width;
-  dst_h = height;
   
   // Alloc space to completely contain the zoomed surface
   // Target surface is 32bit with source RGBA/ABGR ordering
@@ -185,7 +181,7 @@ SDL_Surface * resizeSurface (SDL_Surface * buf, int width, int height) {
   zoomSurfaceRGBA(tmp, dest);
   
   // Turn on source-alpha support
-  SDL_SetAlpha(dest, SDL_SRCALPHA, 255);
+  SDL_SetSurfaceBlendMode(dest, SDL_BLENDMODE_BLEND);
   
   SDL_UnlockSurface(tmp);
   SDL_UnlockSurface(dest);

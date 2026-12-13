@@ -46,7 +46,7 @@ class StateWithInput {
   }
 
   short getKeyPressed(InputState *is, bool blocking = true) {
-    SDL_keysym keysym;
+    SDL_Keysym keysym;
     SDL_Event event;
     while ( 1 ) {
       if (!blocking && (!SDL_PollEvent(NULL)))
@@ -56,15 +56,15 @@ class StateWithInput {
       }
       keysym = event.key.keysym;
       while ( is->getEventWaiting().type != SDL_KEYUP );
-      char *kn = SDL_GetKeyName(keysym.sym);
+      const char *kn = SDL_GetKeyName(keysym.sym);
       // printf("\"%s\"\n", kn);
       if ( strlen(kn) == 1 )
 	return((signed char)(*kn));
-      else if ( !strcmp(kn, "return") )
+      else if ( keysym.sym == SDLK_RETURN )
 	return(SDLK_RETURN);
-      else if ( !strcmp(kn, "backspace") )
+      else if ( keysym.sym == SDLK_BACKSPACE )
 	return(SDLK_BACKSPACE);
-      else if ( !strcmp(kn, "escape") )
+      else if ( keysym.sym == SDLK_ESCAPE )
 	return(SDLK_ESCAPE);
       else
 	continue;

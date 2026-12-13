@@ -67,32 +67,28 @@ int Sound::loadAndConvertSound(const char *filename, SDL_AudioSpec *spec,sound_p
 
 
 
-int Sound::playSound(bool loop)
-{
-  int i;
-
-  for(i=0;i<MAX_PLAYING_SOUNDS;i++)
-    {
-      if(playing[i].active==0)
-	break;
-    }
-
-  if(i==MAX_PLAYING_SOUNDS)
-    return 1;
-
-  id = i;
-
+int Sound::playSound(bool loop) {
   SDL_LockAudio();
-  playing[i].active=1;
-  playing[i].sound=&this_sound;
-  playing[i].position=0;
-  playing[i].loop = loop;
+  for (auto &slot : playing) {
+    if (!slot.active) {
+      slot.sound = &this_sound;
+      slot.position = 0;
+      slot.loop = loop;
+      slot.active = 1;
+      SDL_UnlockAudio();
+      return 0;
+    }
+  }
   SDL_UnlockAudio();
-  return 0;
+  return 1;
 }
 
 void Sound::stopSound() {
-  playing[id].active = 0;
+  SDL_LockAudio();
+  for (auto &slot : playing)
+    if (slot.active && slot.sound == &this_sound)
+      slot.active = 0;
+  SDL_UnlockAudio();
 }
 
 #endif //AUDIO

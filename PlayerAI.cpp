@@ -33,26 +33,22 @@ triple_t PlayerAI::planAction() {
   //int i;
   int side = (team())->side();
   int nplrs = (team())->nplayers();
-  int px, bx, fs, mp, bsx, net, wall, xt, xs; /* Normalized values */
-  int mypos, minslot, maxslot;
+  int px, bx, fs, mp, net, xt; /* Normalized values */
+  int mypos;
   float slotsize;
-  int move, pw;
+  int move;
   triple_t ret;
   int ttime;
 
   net = fs = abs(maxX() - minX());
-  wall = 0;
   mp = fs/2;
 
   /* Normalize player x position, ball x position and ball x speed:
      Reasoning as it plays on the left, net=fs, wall=0 */
   px = (side>0)?(maxX()-x()-width()/2):
       (x()+width()/2-minX()); 
-  pw = width();
   bx = (side>0)?(maxX()-(_b->radius()+_b->x())):
       (_b->radius()+_b->x()-minX()); 
-  bsx = -side*_b->spdx();
-  xs = bx;
 
   
 /*  if ( (_y > _highestpoint) ){
@@ -135,7 +131,7 @@ triple_t PlayerAI::planAction() {
       }
       mypos = (int)(slotsize*(myidx+0.5));
       Player *closerp;
-      int minxsearching = net, minopx, opx, closer;
+      int minxsearching = net, opx;
       for ( it = plv.begin();
 	    it != plv.end(); 
 	    it++ ) {
@@ -143,10 +139,8 @@ triple_t PlayerAI::planAction() {
 	      ((*it)->x()+(*it)->width()/2-(*it)->minX()); 	  
 	  if ( ( (*it)->id() != id() ) &&
 	       ( abs(opx-mypos) < minxsearching ) ){
-	      closer=(*it)->id();
 	      closerp=(*it);
 	      minxsearching=abs(opx-mypos);
-	      minopx=opx;
 	  }
 			     
       }
@@ -158,12 +152,8 @@ triple_t PlayerAI::planAction() {
 	  setOIF(myidx);
       }
       mypos = (int )(slotsize*(myidx+0.5));
-      minslot = (int )(slotsize*myidx);
-      maxslot = (int )(slotsize*(myidx+1));
   } else {
-      minslot = wall;
       mypos = mp-50; // behind the middle point
-      maxslot = net;
   }
 
   /* My rest position has been chosen, and the slot determined */

@@ -24,20 +24,30 @@
 #define __INPUTSTATE_H__
 
 #include <string.h>
+#include <deque>
 #include <SDL.h>
 #include "globals.h"
 
 class InputState {
 private:
   Uint8 _f[12];
-  Uint8 *keystate;
+  const Uint8 *keystate;
   SDL_Event event;
+  std::deque<SDL_Keycode> keyPresses;
 
 public:
-  InputState() {}
+  InputState() : keystate(SDL_GetKeyboardState(NULL)) {
+    memset(_f, 0, sizeof(_f));
+    memset(&event, 0, sizeof(event));
+  }
+  void clearKeyPresses() { keyPresses.clear(); }
+  bool popKeyPress(SDL_Keycode &key) {
+    if (keyPresses.empty()) return false;
+    key = keyPresses.front(); keyPresses.pop_front(); return true;
+  }
   virtual void getInput();
   virtual Uint8 *getF() { return _f; }
-  virtual Uint8 *getKeyState() { return keystate; }
+  virtual const Uint8 *getKeyState() { return keystate; }
   virtual SDL_Event getEvent() { return event; }
   virtual SDL_Event getEventWaiting();
   virtual ~InputState();

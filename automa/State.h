@@ -35,8 +35,8 @@ public:
   State() {};
   inline void setName(char *name) { _name = std::string(name); }
   inline std::string getName() { return(_name); }
-  virtual int execute(InputState *is, unsigned int ticks,
-		      unsigned int prevticks, int firstTime) {
+  virtual int execute(InputState *, unsigned int,
+                      unsigned int, int) {
     std::cout << "unextended state: " << _name << std::endl;
     return(0); // NO_TRANSITION
   }; 

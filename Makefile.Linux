@@ -27,9 +27,9 @@ ALL_OBJ  = $(foreach DIR, $(SUBDIRS), $(DIR)/$(DIR:%=%_module.o))
 
 DEPEND = Makefile.depend
 
-.PHONY: depend clean all $(SUBDIRS)
+.PHONY: depend clean all $(SUBDIRS) $(ALL_OBJ)
 
-all: $(SUBDIRS) gav
+all: gav
 
 $(SUBDIRS):
 	$(MAKE) -C $@
@@ -45,7 +45,7 @@ clean:
 	for i in $(SUBDIRS) ; do \
 	  $(MAKE) -C $$i clean;\
 	done
-	rm -f *~ *.o gav $(DEPEND)
+	rm -f *~ *.o *.d gav gav-original $(DEPEND)
 
 bindist: all
 	for i in $(SUBDIRS) ; do \
@@ -68,3 +68,10 @@ depend:
 ifeq ($(wildcard $(DEPEND)),$(DEPEND))
 include $(DEPEND)
 endif
+
+# The primary original-gameplay entry point retains the full GAV menu and theme UI.
+.PHONY: original test-original
+original: all gav-original
+
+gav-original: gav
+	cp gav $@

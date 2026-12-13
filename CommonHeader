@@ -19,23 +19,35 @@
 CWD        = $(shell pwd)
 GAV_ROOT    = $(CWD:%/$(RELPATH)=%)
 #comment the following line if you do not want network support
-NET = true
+NET ?= $(shell pkg-config --exists SDL2_net 2>/dev/null && echo true)
 
 LD = ld
 CXX = g++
 
-CXXFLAGS= `sdl-config --cflags` -g -Wall -DAUDIO
+CXXFLAGS= `sdl2-config --cflags` -g -Wall -DAUDIO -MMD -MP
 
-ifndef NET
+# Retain the menu/theme application even without the optional SDL add-on SDKs.
+ifneq ($(shell pkg-config --exists SDL2_image 2>/dev/null && echo yes),yes)
+CXXFLAGS += -DGAV_IMAGE_FALLBACK
+IMAGE_LIBS = -lpng -ljpeg
+else
+IMAGE_LIBS = -lSDL2_image
+endif
+
+ifeq ($(strip $(NET)),)
 CXXFLAGS+= -DNONET
 endif
 
-ifdef NET
-LDFLAGS= `sdl-config --libs` -lSDL_image -lSDL_net -lm
+ifneq ($(strip $(NET)),)
+LDFLAGS= `sdl2-config --libs` $(IMAGE_LIBS) -lSDL2_net -lm
 else
-LDFLAGS= `sdl-config --libs` -lSDL_image -lm
+LDFLAGS= `sdl2-config --libs` $(IMAGE_LIBS) -lm
 endif
 
 SRCS	= 	$(wildcard *.cpp)
 OFILES	=	$(SRCS:%.cpp=%.o)  
 
+
+# Rebuild consumers when an inline menu or input header changes.
+.DEFAULT_GOAL := all
+-include $(wildcard *.d)

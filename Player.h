@@ -164,6 +164,7 @@ public:
 
   void update(int ticks, ControlsArray *ca);
   void draw(SDL_Surface * screen);
+  void presentOriginal(int x, int y, int animation);
 
   inline int width() { return _frames->width(); }
   inline int height() { return _frames->height(); }

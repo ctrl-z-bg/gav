@@ -34,7 +34,7 @@ public:
     label = std::string("Save Preferences");
   }
 
-  int execute(std::stack<Menu *> &s) {
+  int execute(std::stack<Menu *> &) {
     std::string msg = "Configuration saved.";
     if ( configuration.createConfigurationFile() == -1 )
       msg = "Could not save configuration";
@@ -42,7 +42,7 @@ public:
     r.x = (screen->w / 2) - msg.length()*(cga->charWidth())/2;
     r.y = screen->h * 2/3;
     cga->printXY(screen, &r, msg.c_str());
-    SDL_Flip(screen);
+    presentScreen();
     SDL_Delay(1000);
     return(0);
   }

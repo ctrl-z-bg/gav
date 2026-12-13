@@ -24,8 +24,9 @@
 #define __FRAMESEQ_H__
 
 #include <stdlib.h>
+#include <stdio.h>
 #include <SDL.h>
-#include <SDL_image.h>
+#include "ImageLoader.h"
 
 extern SDL_Surface *screen;
 
@@ -37,9 +38,9 @@ protected:
   int _height;
 
   void setSurfaceAndFrames(SDL_Surface *sfc, int nframes, bool useAlpha) {
-    _surface = SDL_DisplayFormat(sfc);
+    _surface = SDL_ConvertSurface(sfc, screen->format, 0);
     if ( useAlpha )
-      SDL_SetColorKey(_surface, SDL_SRCCOLORKEY,
+      SDL_SetColorKey(_surface, SDL_TRUE,
 		      (Uint32) SDL_MapRGB(screen->format, 0, 0, 0));
     SDL_FreeSurface(sfc);
     _nframes = nframes;
@@ -51,7 +52,7 @@ public:
   FrameSeq (const char * filename, int nframes, bool useAlpha) {
     SDL_Surface * temp;
 
-    if ((temp = IMG_Load(filename)) == NULL) {
+    if ((temp = GavLoadImage(filename)) == NULL) {
       fprintf(stderr, "FrameSeq: cannot load %s\n", filename);
       exit(-1);
     }
