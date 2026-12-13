@@ -29,7 +29,7 @@
 class MenuItemExit: public MenuItem {
 public:
   MenuItemExit() {label = (std::string)"Exit";}
-  int execute(std::stack<Menu *> &s) {exit(0);}
+  int execute(std::stack<Menu *> &) {exit(0);}
 };
 
 #endif

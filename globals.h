@@ -26,7 +26,7 @@
 #include <SDL.h>
 #include "Configuration.h"
 
-#define FPS (50)
+#define FPS (60)
 
 class MenuRoot;
 class ControlsArray;
@@ -39,7 +39,10 @@ extern FrameSeq *background;
 extern ScreenFont *cga, *cgaInv;
 
 extern int screenFlags;
-extern const SDL_VideoInfo *videoinfo;
+extern SDL_Window *window;
+void updateVideoMode();
+void presentScreen();
+bool takeSyncedFramePresented();
 extern ControlsArray *controlsArray;
 
 extern MenuRoot *mroot;

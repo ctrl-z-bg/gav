@@ -38,7 +38,7 @@ public:
       configuration.toString(configuration.winning_score);
   }
 
-  int execute(std::stack<Menu *> &s) {
+  int execute(std::stack<Menu *> &) {
     configuration.winning_score =
       (configuration.winning_score%50)+5;
     setLabel();

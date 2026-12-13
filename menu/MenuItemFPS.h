@@ -40,7 +40,7 @@ public:
     label = std::string("Frames per second: ") + std::string(fs);
   }
 
-  int execute(std::stack<Menu *> &s) {
+  int execute(std::stack<Menu *> &) {
     configuration.setFps((configuration.fps % 100) + 10);
     setLabel();
     return(0);

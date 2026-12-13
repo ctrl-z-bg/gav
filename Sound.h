@@ -28,7 +28,6 @@
 #ifdef AUDIO
 class Sound {
  private:
-  int id;    // id in playing vector
   sound_t  this_sound;
   int loadAndConvertSound(const char *filename, SDL_AudioSpec *spec,sound_p sound);
  public:

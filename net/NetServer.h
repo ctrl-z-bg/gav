@@ -29,31 +29,18 @@
 #include <string.h>
 
 class NetServer: public Net {
-  std::vector<IPaddress*> clientIP;
-  int _nclients;
-  int _players[MAX_PLAYERS];
+  IPaddress clients[MAX_PLAYERS] = {};
+  bool remote[MAX_PLAYERS] = {};
+  int playerFor(const IPaddress &address) const;
+  void sendRegistration(int player);
 
 public:
-  NetServer() {
-    memset(_players, 0, MAX_PLAYERS * sizeof(int));
-  }
-
-  ~NetServer() {
-    unsigned int i;
-    /* deallocation of clientIP elements */
-    for (i = 0; i < clientIP.size(); i++)
-      free(clientIP[i]);
-    SDLNet_UDP_Close(mySock);
-  }
-
   /* server methods */
   int StartServer(int port = SERVER_PORT);
   int WaitClients(InputState * is, int nclients = 1);
-  int SendSnapshot(Team *tleft, Team *tright, Ball * ball);
+  int SendSnapshot(const original::State &state);
   int ReceiveCommand(int * player, char * cmd);
-  int ComputePlayerID(char id);
-  int isRemote(int pl);
-  inline int nclients() { return _nclients; }
+  bool isRemote(int player) const { return remote[player]; }
 
 };
 

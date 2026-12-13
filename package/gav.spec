@@ -1,6 +1,6 @@
 Summary: GPL rendition of old Arcade Volleyball game
 Name: gav
-Version: 0.9.0
+Version: 0.9.2
 Release: 1
 URL: gav.sourceforge.net
 Source0: %{name}-%{version}.tar.gz

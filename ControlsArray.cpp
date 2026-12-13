@@ -54,8 +54,23 @@ void ControlsArray::initializeControls() {
   // _joyMapping[0] = SDL_JoystickOpen(0);
 }
 
+triple_t ControlsArray::getLocalCommands(InputState *is, int player) {
+  const Uint8 *keys = is->getKeyState();
+  const controls_t &mapping = _keyMapping[player];
+  triple_t input;
+  input.left = keys[SDL_GetScancodeFromKey(mapping.left_key)];
+  input.right = keys[SDL_GetScancodeFromKey(mapping.right_key)];
+  input.jump = keys[SDL_GetScancodeFromKey(mapping.jump_key)];
+  SDL_Joystick *joy = _joyMapping[player];
+  if (joy) {
+    input.left |= SDL_JoystickGetAxis(joy, 0) < -JOY_THRESHOLD;
+    input.right |= SDL_JoystickGetAxis(joy, 0) > JOY_THRESHOLD;
+    input.jump |= SDL_JoystickGetButton(joy, 0);
+  }
+  return input;
+}
+
 void ControlsArray::setControlsState(InputState *is, Team * tl, Team * tr) {
-  Uint8 *keystate = is->getKeyState();
   int i = 0;
   std::vector<Player *> players;
 
@@ -79,17 +94,7 @@ void ControlsArray::setControlsState(InputState *is, Team * tl, Team * tr) {
 	  it != players.end(); it++ ) {
       if ( (*it)->getCtrl() == PL_CTRL_HUMAN ) {
 	int plId = (*it)->id();
-	/* first check the keyboard */
-	_inputs[plId].left  = keystate[_keyMapping[plId].left_key];
-	_inputs[plId].right = keystate[_keyMapping[plId].right_key];
-	_inputs[plId].jump  = keystate[_keyMapping[plId].jump_key];
-	/* then check the joystick */
-	SDL_Joystick *js = _joyMapping[plId];
-	if ( js ) {
-	  _inputs[plId].left |= (SDL_JoystickGetAxis(js, 0) < -JOY_THRESHOLD);
-	  _inputs[plId].right |= (SDL_JoystickGetAxis(js, 0) > JOY_THRESHOLD);
-	  _inputs[plId].jump |= SDL_JoystickGetButton(js, 0);
-	}
+        _inputs[plId] = getLocalCommands(is, plId);
       } else if ( (*it)->getCtrl() == PL_CTRL_AI ) {
 	_inputs[(*it)->id()] = ((PlayerAI *) (*it))->planAction();
       }

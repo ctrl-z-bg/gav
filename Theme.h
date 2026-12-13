@@ -33,7 +33,7 @@
 #endif /* WIN32 */
 
 #include <SDL.h>
-#include <SDL_image.h>
+#include "ImageLoader.h"
 
 #include "SoundMgr.h"
 #include "globals.h"
@@ -98,9 +98,9 @@ private:
 
 #else
       HANDLE hFindFile ;
-      WIN32_FIND_DATA ffdData ;
+      WIN32_FIND_DATAA ffdData ;
       
-      hFindFile = FindFirstFile (ThemeDir.c_str(), &ffdData) ;
+      hFindFile = FindFirstFileA (ThemeDir.c_str(), &ffdData) ;
       if (hFindFile == INVALID_HANDLE_VALUE)
 	{
 	  std::cerr << "Cannot find themes directory\n" ;
@@ -110,6 +110,7 @@ private:
       FindClose (hFindFile) ;
       
       TD = ThemeDir + "\\" + name + "\\" ;
+      configuration.currentTheme = name;
       
 #endif /* WIN32 */
       
@@ -155,18 +156,13 @@ private:
       
       _hasnet = Theme::_checkTheme();
       
-      // ::background = IMG_Load(background());
+      // ::background = GavLoadImage(background());
       // TODO: fetch the environment size (and therefore the ratios)
       //       from the background image
 
-      //if ( CurrentTheme->hasnet() ) IMG_Load(CurrentTheme->net());
+      //if ( CurrentTheme->hasnet() ) GavLoadImage(CurrentTheme->net());
       
-      //screenFlags = SDL_DOUBLEBUF|SDL_HWSURFACE;
-      screenFlags |= SDL_DOUBLEBUF;
-      screen = SDL_SetVideoMode(configuration.resolution.x,
-				configuration.resolution.y,
-				videoinfo->vfmt->BitsPerPixel,
-				screenFlags);
+      updateVideoMode();
       
       ::background = new LogicalFrameSeq(background(), 1, false); 
 

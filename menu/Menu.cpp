@@ -1,6 +1,6 @@
 #include "Menu.h"
 #include <string.h>
-#include "SoundMgr.h"
+#include "OriginalSound.h"
 
 using namespace std;
 
@@ -21,22 +21,21 @@ int Menu::execute(InputState *is, std::stack<Menu *> &s)
   const char * label;
   ScreenFont * font;
   static bool spacePressed = false;
+  static bool fullscreenEnter = false;
   static bool PrevUp = false;
   static bool PrevDown = false;
 
-  // Up  
-  if (is->getKeyState()[SDLK_UP]) {
+#ifdef AUDIO
+  const int previousItem = currentItem;
+#endif
+
+  // Up
+  if (is->getKeyState()[SDL_SCANCODE_UP]) {
     if (!PrevUp) {
       if (currentItem > 0) {
         currentItem--;
-#ifdef AUDIO
-        soundMgr->playSound (SND_MENU_SELECT);
-#endif
       } else {
         currentItem=(int)(items.size()-1);
-#ifdef AUDIO
-        soundMgr->playSound (SND_MENU_SELECT);
-#endif
       }
       PrevUp = true;
     }
@@ -44,18 +43,12 @@ int Menu::execute(InputState *is, std::stack<Menu *> &s)
     PrevUp =false;
 
   // Down
-  if (is->getKeyState()[SDLK_DOWN]) {
+  if (is->getKeyState()[SDL_SCANCODE_DOWN]) {
     if (!PrevDown) {
       if (currentItem < (int)(items.size()-1)) {
         currentItem++;
-#ifdef AUDIO
-        soundMgr->playSound (SND_MENU_SELECT);
-#endif
       } else {
         currentItem=0;
-#ifdef AUDIO
-        soundMgr->playSound (SND_MENU_SELECT);
-#endif
       }
       PrevDown = true;
     }
@@ -77,17 +70,32 @@ int Menu::execute(InputState *is, std::stack<Menu *> &s)
     rect.y += font->charHeight();
   }
   
+  // Alt+Enter belongs to the global fullscreen shortcut, not menu activation.
+  // Keep suppressing Return if Alt is released before Return.
+  const Uint8 *keys = is->getKeyState();
+  bool enter = keys[SDL_SCANCODE_RETURN] || keys[SDL_SCANCODE_KP_ENTER];
+  if (enter && (keys[SDL_SCANCODE_LALT] || keys[SDL_SCANCODE_RALT]))
+    fullscreenEnter = true;
+  if (fullscreenEnter) {
+    if (!enter) fullscreenEnter = false;
+    spacePressed = false;
+    return 0;
+  }
+
+#ifdef AUDIO
+  if (currentItem != previousItem &&
+      !spacePressed && !enter && !keys[SDL_SCANCODE_SPACE])
+    playOriginalMenuPulse();
+#endif
+
   // call the execute method of the current item, if an event occurred
-  if ( (is->getKeyState()[SDLK_SPACE]) ||
-       (is->getKeyState()[SDLK_RETURN]) ) {
+  if ( (is->getKeyState()[SDL_SCANCODE_SPACE]) ||
+       (is->getKeyState()[SDL_SCANCODE_RETURN]) ) {
     spacePressed = true;
   }
-  if ( spacePressed && !(is->getKeyState()[SDLK_SPACE]) &&
-       !(is->getKeyState()[SDLK_RETURN]) ) {
+  if ( spacePressed && !(is->getKeyState()[SDL_SCANCODE_SPACE]) &&
+       !(is->getKeyState()[SDL_SCANCODE_RETURN]) ) {
     spacePressed = false;
-#ifdef AUDIO
-    soundMgr->playSound(SND_MENU_ACTIVATE);
-#endif // AUDIO
     return items[currentItem]->execute(s);
   }
   return 0;

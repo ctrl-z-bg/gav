@@ -24,6 +24,9 @@
 #include <sys/types.h>
 #include <sys/stat.h>
 #endif /* WIN32 */
+#ifndef WIN32
+#include <unistd.h>
+#endif
 #include <string>
 #include <iostream>
 #include "Theme.h"

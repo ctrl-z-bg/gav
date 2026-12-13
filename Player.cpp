@@ -181,3 +181,13 @@ Player::collidesWith(FrameSeq *fs, int idx, SDL_Rect *rect)
 
   return(_frames->collidesWith(fs, _state, idx, &myRect, rect));
 }
+
+// Presentation adapter only. OriginalMatch owns all match motion and contacts.
+void Player::presentOriginal(int x, int y, int animation) {
+  _x=x; _y=y;
+  const PlayerFrameConf_t &frames=configuration.playerFrameConf;
+  const int mapping[4]={frames.playerStillB-1,frames.playerRunE-1,
+    frames.playerJmpB-1,frames.playerJmpE-1};
+  _frameIdx=mapping[animation&3]%frames.nPlayerFrames;
+  _state=animation>=2?PL_STATE_JUMP:(animation?PL_STATE_WALK:PL_STATE_STILL);
+}

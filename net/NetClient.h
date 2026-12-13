@@ -29,30 +29,14 @@
 
 class NetClient: public Net {
   IPaddress ipaddress;
-  int channel;   // the channel assigned to client
-  char _id;      // if I'm a client I've an id
-  char _nplayers_l;
-  char _nplayers_r;
-
-private:
-  int receiveData(Uint16 *data);
+  Uint8 _id;
 
 public:
-  NetClient() {
-  }
-
-  ~NetClient() {
-    SDLNet_UDP_Unbind(mySock, channel);
-    SDLNet_UDP_Close(mySock);
-  }
-
   /* client methods */
   int ConnectToServer(InputState * is, int * pl, int * pr, char team, 
 		      const char * hostname, int port = SERVER_PORT);
-  int WaitGameStart();
-  int ReceiveSnapshot(Team *tleft, Team *tright, Ball * ball, int passed);
+  int ReceiveSnapshot(original::State &state);
   int SendCommand(char cmd);
-  inline char id() { return _id; }
 
 };
 

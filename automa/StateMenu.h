@@ -36,41 +36,22 @@
 #include "MenuItemNotImplemented.h"
 #include "SoundMgr.h"
 
+#include "OriginalMenuAnimation.h"
+#include "LogicalFrameSeq.h"
+
 class StateMenu : public State {
-  private:
   MenuRoot *_mr;
-
+  original::MenuAnimation animation;
+  FrameSeq *displayPlayers[2];
+  std::string displayTheme;
+  int displayWidth,displayHeight,displayEnvWidth,displayEnvHeight;
+  unsigned long long animationClock;
+  unsigned int lastDraw;
+  void syncPlayers();
+  void drawPlayers();
  public:
-  StateMenu() {
-    _mr = mroot;
-  };
-
-  int execute(InputState *is, unsigned int ticks, unsigned int prevTicks,
-	      int firstTime) {
-    static int lastExec = ticks;
-#ifdef AUDIO
-    if ( firstTime )
-      soundMgr->playSound(SND_BACKGROUND_MENU, true);
-#endif // AUDIO
-
-    if ( (ticks - lastExec) > 50 ) {
-      SDL_Rect r;
-      r.x = r.y = 0;
-      r.h = background->height();
-      r.w = background->width();
-      background->blit(0, screen, &r);
-      //SDL_BlitSurface(background, &r, screen, &r);
-      int ret = _mr->execute(is);
-      SDL_Flip(screen);
-      lastExec = ticks;
-      return(ret);
-    }
-
-    if ( is->getF()[0] ) {
-      return(NO_TRANSITION + 1);
-    }
-    return(NO_TRANSITION);
-  }
+  StateMenu();
+  ~StateMenu();
+  int execute(InputState *is,unsigned int ticks,unsigned int prevTicks,int firstTime);
 };
-
-#endif // __STATEMENU_H__
+#endif

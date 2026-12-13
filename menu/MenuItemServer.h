@@ -32,7 +32,7 @@
 class MenuItemServer: public MenuItem {
 public:
   MenuItemServer() {label = (std::string)"Start as server";}
-  int execute(std::stack<Menu *> &s) {
+  int execute(std::stack<Menu *> &) {
 #ifndef NONET
     nets = new NetServer();
 #endif

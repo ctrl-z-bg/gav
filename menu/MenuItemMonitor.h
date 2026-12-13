@@ -56,13 +56,15 @@ public:
 
   void apply() {
     if ( !configuration.monitor_type )
-      SDL_SetAlpha(background->surface(), 0, 0);
-    else
-      SDL_SetAlpha(background->surface(), SDL_SRCALPHA | SDL_RLEACCEL,
+      SDL_SetSurfaceBlendMode(background->surface(), SDL_BLENDMODE_NONE);
+    else {
+      SDL_SetSurfaceBlendMode(background->surface(), SDL_BLENDMODE_BLEND);
+      SDL_SetSurfaceAlphaMod(background->surface(),
 		   128 - (configuration.monitor_type * 30));
+    }
   }
   
-  int execute(std::stack<Menu *> &s) {
+  int execute(std::stack<Menu *> &) {
     configuration.monitor_type =
       (configuration.monitor_type + 1)%4;
 

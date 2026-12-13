@@ -24,7 +24,9 @@
 #include <errno.h>
 #include <SDL.h>
 //#include <sys/types.h>
+#ifndef WIN32
 #include <dirent.h>
+#endif
 #include "globals.h"
 #include "ScreenFont.h"
 #include "AutomaMainLoop.h"
@@ -39,6 +41,7 @@
 #include "MenuItemExit.h"
 #include "MenuItemPlayer.h"
 #include "MenuItemSound.h"
+#include "OriginalSound.h"
 #include "MenuItemNotImplemented.h"
 #include "MenuItemNotCompiled.h"
 #include "MenuKeys.h"
@@ -49,8 +52,8 @@
 #include "MenuItemFPS.h"
 #include "MenuItemScore.h"
 #include "MenuItemMonitor.h"
-#include "MenuItemBigBackground.h"
 #include "MenuItemBallSpeed.h"
+#include "MenuItemBigBackground.h"
 #include "MenuItemSave.h"
 #include "MenuItemJoystick.h"
 #ifndef NONET
@@ -78,11 +81,40 @@ SoundMgr * soundMgr = NULL;
 
 playing_t playing[MAX_PLAYING_SOUNDS];
 
-void AudioCallBack(void *user_data,Uint8 *audio,int length)
+namespace {
+original::Sound originalSound;
+}
+
+void playOriginalRallyTick(bool point, unsigned tickHz) {
+  if (!obtained.freq || !configuration.sound)
+    return;
+  SDL_LockAudio();
+  originalSound.enqueueRallyTick(point, tickHz);
+  SDL_UnlockAudio();
+}
+
+void playOriginalMenuPulse() {
+  if (!obtained.freq)
+    return;
+  SDL_LockAudio();
+  originalSound.enqueueMenuPulse();
+  SDL_UnlockAudio();
+}
+
+void clearOriginalAudio() {
+  if (!obtained.freq)
+    return;
+  SDL_LockAudio();
+  originalSound.clear();
+  SDL_UnlockAudio();
+}
+
+void AudioCallBack(void *,Uint8 *audio,int length)
 {
   int i;
 
-  //memset(audio,0 , length);
+  SDL_memset(audio, obtained.silence, length);
+  originalSound.mix(reinterpret_cast<Sint16 *>(audio), length / sizeof(Sint16));
 
   if (!configuration.sound) return;
 
@@ -141,7 +173,7 @@ void applyConfiguration() {
 void
 init()
 {
-  if ( SDL_Init(SDL_INIT_VIDEO|SDL_INIT_JOYSTICK) ) {
+  if ( SDL_Init(SDL_INIT_VIDEO|SDL_INIT_JOYSTICK|SDL_INIT_AUDIO) ) {
     cerr << "Cannot initialize SDL, exiting." << endl;
     exit(1);
   }
@@ -155,28 +187,29 @@ init()
 #endif
 
 #ifdef AUDIO
-  atexit(SDL_CloseAudio);
-
-  desired.freq=44100;//22050;
-  desired.format = AUDIO_S16;
-  desired.samples=512;//4096;
+  desired.freq = 44100;
+  desired.format = AUDIO_S16SYS;
+  desired.samples = 512;
   desired.channels=1;
   desired.callback=AudioCallBack;
   desired.userdata=NULL;
 
-  if(SDL_OpenAudio(&desired,&obtained)<0){
+  // SDL converts from this callback format if the device needs another format.
+  if (SDL_OpenAudio(&desired, NULL) < 0) {
     printf("Cannot open the audio device\n");
+  } else {
+    atexit(SDL_CloseAudio);
+    obtained = desired;
+    // Give the first settling tick a buffer lead to absorb callback batching.
+    originalSound.configure(obtained.freq, obtained.samples);
+    ClearPlayingSounds();
   }
-
-  ClearPlayingSounds();
-
-  SDL_PauseAudio(0);
 #endif
 
-  SDL_WM_SetCaption("GPL Arcade Volleyball", "GAV");
+
 
   setThemeDir(TH_DIR);
-  videoinfo = SDL_GetVideoInfo();
+
   controlsArray = new ControlsArray(); /* could be modified by loadConf */
   if ( configuration.loadConfiguration() == -1 ) {
     cerr << "Configuration file " << configuration.confFileName() <<
@@ -185,7 +218,11 @@ init()
       perror("creation failed: ");
   }
 
-  applyConfiguration();  
+  applyConfiguration();
+#ifdef AUDIO
+  if (obtained.freq)
+    SDL_PauseAudio(0);
+#endif
 }
 
 #ifdef AUDIO
@@ -198,9 +235,11 @@ parseArgs(int argc, char *argv[]) {
   int resx = -1;
   int resy = -1;
   for ( ; i < argc; i++ ) {
-    if ( !strcmp("-w", argv[i]) ) {
+    if ( !strcmp("--config", argv[i]) && i+1<argc ) {
+      configuration.configPath = argv[++i];
+    } else if ( !strcmp("-w", argv[i]) && i+1<argc ) {
       resx = atoi(argv[++i]);
-    } else if ( !strcmp("-h", argv[i]) ) {
+    } else if ( !strcmp("-h", argv[i]) && i+1<argc ) {
       resy = atoi(argv[++i]);
     }
   }
@@ -232,6 +271,20 @@ int main(int argc, char *argv[]) {
   Menu *menuNetwork = new Menu();
 #endif
   MenuItemBack *mib = new MenuItemBack("back");
+#ifdef WIN32
+  WIN32_FIND_DATAA entry;
+  HANDLE dir = FindFirstFileA((ThemeDir + "/*").c_str(), &entry);
+  if (dir == INVALID_HANDLE_VALUE) {
+    std::cerr << "Cannot find themes directory\n";
+    exit(1);
+  }
+  do {
+    if (entry.cFileName[0] != '.' &&
+        (entry.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY))
+      menuThemes->add(new MenuItemTheme(string(entry.cFileName)));
+  } while (FindNextFileA(dir, &entry));
+  FindClose(dir);
+#else
   DIR *dir;
   if ((dir = opendir(ThemeDir.c_str())) == NULL) {
     std::cerr << "Cannot find themes directory\n";
@@ -244,6 +297,7 @@ int main(int argc, char *argv[]) {
       menuThemes->add(new MenuItemTheme(string(themeDir->d_name)));
   } while (themeDir);
   closedir(dir);
+#endif
   menuThemes->add(mib);
 
 #ifndef NONET

@@ -37,7 +37,7 @@ $(MODULE_NAME): $(OFILES)
 	$(CXX) -c $(CXXFLAGS) $<
 
 clean:
-	rm -f *.o *.bin *~ $(DEPEND)
+	rm -f *.o *.d *.bin *~ $(DEPEND)
 
 depend:
 	$(RM) $(DEPEND)

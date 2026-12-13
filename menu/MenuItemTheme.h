@@ -34,7 +34,7 @@ public:
     label = l;
   }
 
-  int execute(std::stack<Menu *> &s) {
+  int execute(std::stack<Menu *> &) {
     std::string oldName;
 
     oldName = CurrentTheme->name();

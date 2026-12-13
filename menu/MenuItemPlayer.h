@@ -40,9 +40,7 @@ public:
   MenuItemPlayer(int tm, int idx) {
     team = tm;
     index = idx;
-    char numb[10];
-    sprintf(numb, "%d", idx*2 + tm + 1);
-    prefix = std::string("Player ") + std::string(numb) + std::string(": ");
+    prefix = std::string("Player ") + std::to_string(idx*2 + tm + 1) + ": ";
     resetLabel();
   }
 
@@ -66,7 +64,7 @@ public:
     label = prefix + postfix;
   }
 
-  int execute(std::stack<Menu *> &s) {
+  int execute(std::stack<Menu *> &) {
     int *src =
       (team == TEAM_LEFT)?configuration.left_players:configuration.right_players;
 

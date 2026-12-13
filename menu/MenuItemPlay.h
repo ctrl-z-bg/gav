@@ -29,7 +29,7 @@
 class MenuItemPlay: public MenuItem {
 public:
   MenuItemPlay() {label = (std::string)"Play";}
-  int execute(std::stack<Menu *> &s) {return STATE_PLAYING;}
+  int execute(std::stack<Menu *> &) {return STATE_PLAYING;}
 };
 
 #endif

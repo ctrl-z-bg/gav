@@ -40,7 +40,7 @@ public:
     label = std::string("Frameskip: ") + std::string(fs);
   }
 
-  int execute(std::stack<Menu *> &s) {
+  int execute(std::stack<Menu *> &) {
     configuration.frame_skip =
       (configuration.frame_skip + 1)%10;
     setLabel();

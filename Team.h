@@ -25,12 +25,14 @@
 
 #include <SDL.h>
 #include <vector>
+#include <algorithm>
 #include "Player.h"
 #include "PlayerHuman.h"
 #include "PlayerAI.h"
 #include "PlayerRemote.h"
 #include "ControlsArray.h"
 #include "ScreenFont.h"
+#include "GameRenderer.h"
 #include "globals.h"
 
 class Ball;
@@ -130,7 +132,7 @@ class Team {
   inline void ymax(int v) { _ymax = v; }
   inline void ymin(int v) { _ymin = v; }
 
-  void draw(SDL_Surface *scr = screen) {
+  void draw(SDL_Surface *scr = screen, bool serving = false) {
     SDL_Rect r;
     r.x = (_xmin < (configuration.SCREEN_WIDTH/3))?100:(_xmax - 100);
     r.y = 0;
@@ -140,6 +142,21 @@ class Team {
     char s[100];
     sprintf(s, "%d", _score);
     cga->printXY(scr, &r, s);
+    if (serving) {
+      // Four pixels surround an empty center in the original service marker.
+      // Scale it with the existing score font and logical-coordinate renderer.
+      int radius = std::max(1, cga->charHeight()/8);
+      int cx = r.x - cga->charWidth()/2;
+      int cy = r.y + cga->charHeight()/2;
+      Uint32 ink = SDL_MapRGB(scr->format, 170, 170, 170);
+      const int offsets[4][2] = {{0,-1},{-1,0},{1,0},{0,1}};
+      for (int i = 0; i < 4; ++i) {
+        SDL_Rect pixel = {cx + offsets[i][0]*radius,
+                          cy + offsets[i][1]*radius, radius, radius};
+        pixel = gameRenderer->convertCoordinates(&pixel);
+        SDL_FillRect(scr, &pixel, ink);
+      }
+    }
   }
 
   void update(int ticks, ControlsArray *ca) {
